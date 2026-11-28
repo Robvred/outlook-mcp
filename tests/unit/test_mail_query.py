@@ -106,8 +106,8 @@ def test_category_criteria(box):
     assert ids(query_emails(inbox, MailCriteria(days=30, exclude_categories=["done"]))) == ["A1", "A4"]
     # "Do" must not match "Done": categories are whole names, not substrings.
     assert ids(query_emails(inbox, MailCriteria(categories=["Do"]))) == []
-    unknown = query_emails(inbox, MailCriteria(categories=["Donne"]), namespace=session.namespace)
-    assert unknown.emails == [] and "Donne" in unknown.warnings[0]
+    unknown = query_emails(inbox, MailCriteria(categories=["Archive"]), namespace=session.namespace)
+    assert unknown.emails == [] and "Archive" in unknown.warnings[0]
 
 
 def test_excluded_categories_are_checked_on_rows_not_in_the_filter():

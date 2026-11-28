@@ -25,7 +25,7 @@ def ensure_categories_tool(categories: Dict[str, str]) -> Dict[str, Any]:
     Args:
         categories: {name: color}. Colors: red, orange, peach, yellow, green, teal, olive,
                     blue, purple, maroon, steel, darksteel, gray, darkgray, black, none.
-                    Example: {"Action": "red", "Attente": "yellow", "Traité": "green", "Info": "gray"}
+                    Example: {"Action": "red", "Waiting": "yellow", "Done": "green", "Info": "gray"}
     """
     try:
         return {"type": "text", "text": "\n".join(ops.ensure_categories(categories))}
@@ -46,7 +46,7 @@ def set_email_categories_tool(
         categories: Category name(s) to apply
         mode: 'add' (default), 'replace' (exactly these) or 'remove'
         exclusive_group: With mode='add', categories removed first so only one status remains.
-                         Example: ["Action", "Attente", "Traité", "Info"]
+                         Example: ["Action", "Waiting", "Done", "Info"]
     """
     try:
         res = ops.set_categories(
@@ -119,7 +119,7 @@ def list_todo_tool(
         days_ahead: Only items due within N days (overdue and undated always included)
         include_completed: Include completed items (default False)
         flagged_folders: Extra folder paths to scan for flagged emails (Inbox is always scanned),
-                         e.g. "user@company.com/Inbox/Critique"
+                         e.g. "user@company.com/Inbox/ProjectA"
     """
     try:
         items, diagnostics = ops.list_todo(days_ahead, include_completed, flagged_folders=_as_list(flagged_folders))
@@ -150,7 +150,7 @@ def mailbox_stats_tool(
     Use it to understand the mailbox before designing folders or rules.
 
     Args:
-        folder_path: Folder path (default Inbox), e.g. "user@company.com/Éléments envoyés"
+        folder_path: Folder path (default Inbox), e.g. "user@company.com/Sent Items"
         days: Look-back window in days (default 90, max 730)
         top_topics: Number of conversation topics returned (default 150)
         top_senders: Number of senders returned (default 60)
@@ -187,7 +187,7 @@ def move_emails_by_filter_tool(
         days: Only emails received in the last N days (None = no lower bound)
         subject_contains: Subject must contain one of these terms
         sender_contains: Sender name or address must contain one of these terms
-        exclude_categories: Skip emails carrying one of these categories, e.g. ["Action", "Attente"]
+        exclude_categories: Skip emails carrying one of these categories, e.g. ["Action", "Waiting"]
         older_than_days: Only emails older than N days
         dry_run: True (default) to preview, False to move
         categories: Keep only emails carrying one of these categories, e.g. ["Done"]. Category names

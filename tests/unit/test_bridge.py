@@ -25,8 +25,8 @@ class TestHeaderParsing:
         assert parse_header_lines("") == {}
 
     def test_semicolon_and_newline_separated(self):
-        raw = "P-Access-Token-Id: abc; P-Access-Token: def\nX-Other: 1"
-        assert parse_header_lines(raw) == {"P-Access-Token-Id": "abc", "P-Access-Token": "def", "X-Other": "1"}
+        raw = "X-Access-Id: abc; X-Access-Token: def\nX-Other: 1"
+        assert parse_header_lines(raw) == {"X-Access-Id": "abc", "X-Access-Token": "def", "X-Other": "1"}
 
     def test_value_may_contain_colon(self):
         assert parse_header_lines("Authorization: Bearer a:b") == {"Authorization": "Bearer a:b"}
@@ -94,7 +94,7 @@ class TestSettings:
         assert s.ca_bundle == str(pem)
 
     def test_secrets_not_in_repr(self):
-        s = BridgeSettings(url=URL, token=TOKEN, headers={"P-Access-Token": "secret-value"})
+        s = BridgeSettings(url=URL, token=TOKEN, headers={"X-Access-Token": "secret-value"})
         assert TOKEN not in repr(s)
         assert "secret-value" not in repr(s)
 

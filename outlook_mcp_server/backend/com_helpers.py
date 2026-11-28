@@ -76,7 +76,7 @@ def to_com(value: datetime) -> datetime:
     """Wall-clock datetime for Outlook COM.
 
     pywin32 converts naive datetimes from local time to UTC before handing them to
-    Outlook, which then stores the UTC value as local time (a -2h shift in Paris summer).
+    Outlook, which then stores the UTC value as local time (a two-hour shift at UTC+2).
     Tagging the wall-clock value as UTC makes pywin32 pass it through unchanged.
     """
     return value.replace(tzinfo=timezone.utc)

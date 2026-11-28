@@ -5,8 +5,8 @@ reach it from an MCP client running on a remote host (for example an agent on a 
 these constraints:
 
 - the only flow leaving the Windows workstation is outbound TCP 443;
-- no admin rights, no driver, no Windows service, no firewall prompt, no third-party binary
-  on the workstation (tunnel tools such as chisel or frp are flagged by antivirus engines);
+- user-level install only: no driver, no Windows service, no executable beyond the Python
+  packages the server already uses;
 - the connection is initiated by the workstation, never by the remote host;
 - every hop is authenticated.
 
@@ -35,9 +35,10 @@ Everything on the workstation side is Python, already required for the server:
    VPS loopback.
 4. The **remote agent** talks to `http://127.0.0.1:8765/mcp` on the VPS with the MCP token.
 
-Why not WireGuard-based connectors (Newt, Tailscale): their data plane is UDP. Why not chisel,
-frp, rathole: Go tunnel binaries are detected as hack tools by antivirus engines. Why not a
-hosted tunnel: mailbox content would transit a third party.
+Why not a WireGuard-based VPN: its data plane is UDP, while the only flow assumed here is TCP
+443. Why not a separate tunnel binary: the server already requires Python, so a Python bridge
+adds nothing new to install, update or review. Why not a hosted tunnel: mailbox content would
+transit a third party.
 
 Three independent secrets protect the chain. Leaking one does not open the mailbox:
 
@@ -65,17 +66,16 @@ docker compose up -d --build
 | `REQUEST_TIMEOUT_SECONDS` | `130` | How long the relay waits for the bridge's answer |
 
 Create a resource on the reverse proxy, for example `tunnel.example.com` → relay port 8080,
-protected by access-token headers. The proxy must pass WebSocket upgrades (Traefik-based
-proxies do). Checks:
+protected by access-token headers. The proxy must pass WebSocket upgrades. Checks:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' https://tunnel.example.com/healthz
-curl -s -H "P-Access-Token-Id: <id>" -H "P-Access-Token: <token>" https://tunnel.example.com/healthz
+curl -s -H "X-Access-Id: <id>" -H "X-Access-Token: <token>" https://tunnel.example.com/healthz
 ```
 
 Expected: a refusal without headers; `{"bridge_connected": false}` with them (HTTP 503 until
-the bridge is up). The header names are the reverse proxy's; the ones above are Pangolin
-defaults.
+the bridge is up). The header names depend on the reverse proxy; the ones above are
+placeholders.
 
 ## 2. MCP server and bridge (workstation)
 
@@ -107,7 +107,7 @@ $env:OUTLOOK_MCP_TRANSPORT = "http"
 $env:OUTLOOK_MCP_TOKEN = "<mcp token>"
 $env:OUTLOOK_MCP_BRIDGE_URL = "wss://tunnel.example.com/bridge"
 $env:OUTLOOK_MCP_BRIDGE_TOKEN = "<bridge token>"
-$env:OUTLOOK_MCP_BRIDGE_HEADERS = "P-Access-Token-Id: <id>; P-Access-Token: <token>"
+$env:OUTLOOK_MCP_BRIDGE_HEADERS = "X-Access-Id: <id>; X-Access-Token: <token>"
 python -m outlook_mcp_server
 ```
 
@@ -118,7 +118,7 @@ itself with backoff after a network cut.
 The bridge can also run as its own process, with the same variables or flags:
 
 ```powershell
-outlook-mcp-bridge --url wss://tunnel.example.com/bridge --header "P-Access-Token-Id: <id>" --header "P-Access-Token: <token>"
+outlook-mcp-bridge --url wss://tunnel.example.com/bridge --header "X-Access-Id: <id>" --header "X-Access-Token: <token>"
 ```
 
 Put the variables in a `.cmd` or `.ps1` in a user folder (never in the repository) and start it
@@ -127,8 +127,8 @@ folder. Do not run it as a Windows service: Outlook COM needs the interactive se
 
 Behaviour and guardrails:
 
-- The HTTP listener binds to the loopback interface, which does not trigger the Windows
-  firewall prompt. Non-loopback binds are refused unless explicitly allowed.
+- The HTTP listener binds to the loopback interface, so the mailbox is never exposed on the
+  network. Non-loopback binds are refused unless explicitly allowed.
 - In HTTP mode the server answers in stateless JSON mode: every request is self-contained,
   which is what the relay path expects. `GET` on the MCP path is answered 405 by the bridge,
   as the Streamable HTTP spec allows, so no long-lived stream can be held through it.
@@ -136,13 +136,13 @@ Behaviour and guardrails:
   16 MB. Hop-by-hop headers are dropped.
 - Prefer environment variables over `--token`: command-line arguments show in the process
   list.
-- If the workstation uses an explicit HTTP proxy, set `HTTPS_PROXY`; the WebSocket client
+- If outbound traffic goes through an HTTP proxy, set `HTTPS_PROXY`; the WebSocket client
   honours it.
 - TLS verification is never disabled. On Windows the bridge verifies the relay's certificate
   against the operating system store (via `truststore`), the same roots curl.exe and the
-  browser use, including corporate roots deployed by group policy and TLS-inspection
-  proxies. If `Relay connection failed: ... CERTIFICATE_VERIFY_FAILED` still appears, export
-  the missing root CA from the Windows store as Base64 PEM and point `OUTLOOK_MCP_BRIDGE_CA`
+  browser use, including locally installed roots that Python's own bundle lacks. If
+  `Relay connection failed: ... CERTIFICATE_VERIFY_FAILED` still appears, export the missing
+  root CA from the Windows store as Base64 PEM and point `OUTLOOK_MCP_BRIDGE_CA`
   at it.
 
 ## 3. Remote agent (VPS)
@@ -179,9 +179,9 @@ Validate one hypothesis at a time; each step rules out one layer.
 3. **Proxy in front of the relay.** The two curls of section 1: refusal without headers, the
    health JSON with them. If both return 404, the proxy is not routing the host.
 4. **Bridge with a dummy target.** On the workstation, start any loopback listener on 8765
-   (a PowerShell `HttpListener` on `http://localhost:8765/` works without admin rights), run
+   (for example a PowerShell `HttpListener` on `http://localhost:8765/`), run
    `outlook-mcp-bridge` with the headers, then on the VPS `curl -X POST http://127.0.0.1:8765/`
-   must return the dummy response. No firewall or UAC prompt must have appeared. Cut the
+   must return the dummy response. Cut the
    workstation network for 30 seconds and check the bridge reconnects.
 5. **Real server.** Stop the dummy listener, start the server with the variables of section 2
    and run the checks of section 3.
@@ -191,8 +191,8 @@ Validate one hypothesis at a time; each step rules out one layer.
 - The remote agent gets the same capabilities as a local client: full read access to the
   mailbox, draft creation, moves, categories, flags, saved attachments. Restrict the tool set
   on the agent side if it only needs to read.
-- Keep the reverse proxy up to date; past versions had authentication bypasses affecting
-  header-based access tokens.
+- Keep the reverse proxy up to date: header-based access tokens are only as strong as the
+  proxy that checks them.
 - Rotate the three secrets independently. Changing `OUTLOOK_MCP_TOKEN` or the bridge token
   requires restarting the server (and the relay for the bridge token).
 - The relay accepts one bridge at a time; a new connection replaces the previous one. Only the
