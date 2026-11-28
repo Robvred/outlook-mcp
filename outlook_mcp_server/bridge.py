@@ -123,7 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--target", default=None, help=f"Local MCP server base URL. Default http://{DEFAULT_HOST}:{DEFAULT_PORT}. Env: {ENV_TARGET}.")
     parser.add_argument(
         "--ca-bundle", default=None,
-        help=f"PEM file with extra trusted CA certificates for the relay connection (for example a corporate "
+        help=f"PEM file with extra trusted CA certificates for the relay connection (for example a "
         f"root CA exported from the Windows certificate store). Env: {ENV_CA}.",
     )
     return parser
@@ -162,9 +162,8 @@ def build_ssl_context(ca_bundle: Optional[str] = None):
 
     Verification is never disabled. When the ``truststore`` package is installed the
     operating system's certificate store is used (on Windows: the same roots as the browser
-    and curl.exe, including corporate roots pushed by group policy, with fetching of missing
-    intermediates). Otherwise Python's default store is used. A PEM bundle can be added on
-    top in both cases.
+    and curl.exe, including locally installed roots, with fetching of missing intermediates).
+    Otherwise Python's default store is used. A PEM bundle can be added on top in both cases.
     """
     import ssl
 
